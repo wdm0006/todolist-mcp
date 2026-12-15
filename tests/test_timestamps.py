@@ -1,3 +1,6 @@
+import os
+import shutil
+import subprocess
 from datetime import datetime, timezone
 
 import pytest
@@ -6,6 +9,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 import kanban_web
 import todo_mcp
+from test_kanban_web_escaping import extract_js_function
 
 
 @pytest.fixture
@@ -74,3 +78,23 @@ def test_web_status_update_uses_naive_utc_timestamp(test_engine):
     with Session(test_engine) as session:
         updated_at = session.get(todo_mcp.Todo, todo_id).updated_at
     assert_naive_utc_timestamp(updated_at, before, after)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is required to execute the modal renderer")
+def test_detail_modal_displays_naive_utc_in_local_time():
+    script = "\n".join(
+        [
+            extract_js_function(kanban_web.HTML_BASE, "escapeHtml"),
+            extract_js_function(kanban_web.HTML_BASE, "populateDetailModal"),
+            "let rendered = '';",
+            "globalThis.document = { getElementById: () => ({ set innerHTML(v) { rendered = v; } }) };",
+            "const created = '2026-01-01T23:30:00', updated = '2026-06-15T01:15:00';",
+            "populateDetailModal({created_at: created, updated_at: updated, status: 'open', priority: 'high'});",
+            "for (const value of [created, updated]) {",
+            "    require('node:assert').ok(rendered.includes(new Date(value + 'Z').toLocaleString()));",
+            "}",
+        ]
+    )
+    subprocess.run(  # noqa: S603
+        [shutil.which("node"), "-e", script], env={**os.environ, "TZ": "Asia/Shanghai"}, check=True
+    )

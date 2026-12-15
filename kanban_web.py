@@ -965,6 +965,8 @@ HTML_BASE = """
         }
 
         function populateDetailModal(todo) {
+            // The details endpoint serializes UTC timestamps without an offset.
+            const localTime = value => value ? new Date(value + 'Z').toLocaleString() : '';
             const priorityColors = {
                 'high': 'var(--color-danger)',
                 'medium': 'var(--color-warning)',
@@ -1085,11 +1087,11 @@ HTML_BASE = """
                         ${dueDateHtml}
                         <div>
                             <div class="form-label">Created</div>
-                            <div class="detail-value">${new Date(todo.created_at).toLocaleString()}</div>
+                            <div class="detail-value">${localTime(todo.created_at)}</div>
                         </div>
                         <div>
                             <div class="form-label">Updated</div>
-                            <div class="detail-value">${new Date(todo.updated_at).toLocaleString()}</div>
+                            <div class="detail-value">${localTime(todo.updated_at)}</div>
                         </div>
                     </div>
                     ${longDescHtml}
