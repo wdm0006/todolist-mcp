@@ -59,7 +59,7 @@ def test_client(temp_db):
 
     kanban_web.engine = temp_db
 
-    yield TestClient(app), temp_db
+    yield TestClient(app, base_url="http://localhost"), temp_db
 
     app.dependency_overrides.clear()
 

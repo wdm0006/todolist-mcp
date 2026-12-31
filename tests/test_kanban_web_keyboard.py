@@ -30,7 +30,7 @@ def test_client(tmp_path):
 
     kanban_web.app.dependency_overrides[kanban_web.get_session] = override_get_session
     kanban_web.engine = engine
-    yield TestClient(kanban_web.app), engine
+    yield TestClient(kanban_web.app, base_url="http://localhost"), engine
     kanban_web.app.dependency_overrides.clear()
 
 
