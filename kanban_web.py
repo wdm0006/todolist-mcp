@@ -29,7 +29,7 @@ import socket
 import sys
 import pathlib
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Sequence, cast
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Form, HTTPException, Depends
@@ -1470,18 +1470,24 @@ async def get_todo_details(todo_id: int, session: Session = Depends(get_session)
     from fastapi.responses import JSONResponse
 
     details = todo_to_dict(todo)
-    blocked_by_rows = session.exec(
-        select(Todo)
-        .join(TodoDependency, TodoDependency.blocker_id == Todo.id)  # type: ignore[arg-type]
-        .where(TodoDependency.blocked_id == todo_id)
-        .order_by(Todo.id)  # type: ignore[arg-type]
-    ).all()
-    blocks_rows = session.exec(
-        select(Todo)
-        .join(TodoDependency, TodoDependency.blocked_id == Todo.id)  # type: ignore[arg-type]
-        .where(TodoDependency.blocker_id == todo_id)
-        .order_by(Todo.id)  # type: ignore[arg-type]
-    ).all()
+    blocked_by_rows = cast(
+        Sequence[Todo],
+        session.exec(
+            select(Todo)
+            .join(TodoDependency, TodoDependency.blocker_id == Todo.id)  # type: ignore[arg-type]
+            .where(TodoDependency.blocked_id == todo_id)
+            .order_by(Todo.id)  # type: ignore[arg-type]
+        ).all(),
+    )
+    blocks_rows = cast(
+        Sequence[Todo],
+        session.exec(
+            select(Todo)
+            .join(TodoDependency, TodoDependency.blocked_id == Todo.id)  # type: ignore[arg-type]
+            .where(TodoDependency.blocker_id == todo_id)
+            .order_by(Todo.id)  # type: ignore[arg-type]
+        ).all(),
+    )
     details["blocked_by"] = [dependency_summary(t) for t in blocked_by_rows]
     details["blocks"] = [dependency_summary(t) for t in blocks_rows]
     already_blocking = {t.id for t in blocked_by_rows}
