@@ -73,7 +73,7 @@ def test_client(temp_db):
 
     kanban_web.engine = test_engine
 
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost")
     yield client, test_engine
 
     # Cleanup

@@ -65,7 +65,9 @@ def test_web_status_update_uses_naive_utc_timestamp(test_engine):
     kanban_web.app.dependency_overrides[kanban_web.get_session] = override_get_session
     try:
         before = utc_bounds()
-        response = TestClient(kanban_web.app).put(f"/todos/{todo_id}/status", data={"status": "done"})
+        response = TestClient(kanban_web.app, base_url="http://localhost").put(
+            f"/todos/{todo_id}/status", data={"status": "done"}
+        )
         after = utc_bounds()
     finally:
         kanban_web.app.dependency_overrides.clear()

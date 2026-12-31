@@ -109,6 +109,9 @@ uv run kanban_web.py --project-dir /path/to/project
 
 # Custom host and port
 uv run kanban_web.py --project-dir /path/to/project --host 0.0.0.0 --port 3000
+
+# Also accept a custom hostname (IP addresses, localhost and this machine's name already work)
+uv run kanban_web.py --project-dir /path/to/project --host 0.0.0.0 --allowed-host board.example.lan
 ```
 
 ### Features

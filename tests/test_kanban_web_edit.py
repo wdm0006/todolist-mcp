@@ -49,7 +49,7 @@ def env(tmp_path):
         session.add(TodoDependency(blocker_id=other.id, blocked_id=todo.id))
         session.commit()
         todo_id, other_id = todo.id, other.id
-    yield TestClient(kanban_web.app), engine, todo_id, other_id
+    yield TestClient(kanban_web.app, base_url="http://localhost"), engine, todo_id, other_id
     kanban_web.app.dependency_overrides.clear()
 
 

@@ -24,13 +24,16 @@ Usage: uv run kanban_web.py --project-dir /path/to/project
 
 import argparse
 import html
+import ipaddress
+import socket
 import sys
 import pathlib
 from datetime import datetime
 from typing import Optional
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Form, HTTPException, Depends
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 import uvicorn
 from sqlmodel import SQLModel, create_engine, Session, select
 from utc_timestamp import utc_now
@@ -59,6 +62,48 @@ def get_session():
 
 # FastAPI app
 app = FastAPI(title="Todo Kanban Board", description="Modern kanban interface for todo management")
+
+# Hostnames the board may be opened under; IP address literals are always accepted.
+allowed_hostnames = {"localhost"}
+
+
+def _is_ip_address(hostname: str) -> bool:
+    try:
+        ipaddress.ip_address(hostname)
+    except ValueError:
+        return False
+    return True
+
+
+def is_allowed_host(host_header: str) -> bool:
+    """Whether a Host header names this server rather than a domain rebound to its address."""
+    try:
+        hostname = urlsplit(f"//{host_header}").hostname
+    except ValueError:
+        return False
+    return hostname is not None and (hostname in allowed_hostnames or _is_ip_address(hostname))
+
+
+def allow_hostnames(host: str, extra: list[str]) -> None:
+    """Accept the names this server is reachable under when bound to ``host``."""
+    allowed_hostnames.update(name.lower() for name in [host, *extra])
+    if host != "localhost" and not (_is_ip_address(host) and ipaddress.ip_address(host).is_loopback):
+        machine = socket.gethostname().lower()
+        allowed_hostnames.update({machine, f"{machine.split('.')[0]}.local"})
+
+
+@app.middleware("http")
+async def reject_foreign_requests(request: Request, call_next):
+    """Refuse rebound hostnames and state changes sent by other websites."""
+    host = request.headers.get("host", "")
+    if not is_allowed_host(host):
+        return PlainTextResponse("Invalid host header", status_code=400)
+    origin = request.headers.get("origin")
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and origin is not None:
+        if origin.partition("://")[2].lower() != host.lower():
+            return PlainTextResponse("Cross-origin request refused", status_code=403)
+    return await call_next(request)
+
 
 # HTML Templates (embedded in code to keep single file)
 HTML_BASE = """
@@ -1557,7 +1602,15 @@ def main():
     parser.add_argument("--host", type=str, default="127.0.0.1", help="Host to bind to (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8000, help="Port to bind to (default: 8000)")
 
+    parser.add_argument(
+        "--allowed-host",
+        action="append",
+        default=[],
+        help="Extra hostname the board may be opened under, e.g. a LAN name or proxy domain (repeatable)",
+    )
+
     args = parser.parse_args()
+    allow_hostnames(args.host, args.allowed_host)
 
     # Setup database
     setup_database(args.project_dir)
